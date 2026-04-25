@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TurismKG — тепловая карта</title>
+
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+
+    <style>
+      :root {
+        --bg: #0a0e14;
+        --surface: #111720;
+        --surface2: #18202e;
+        --border: rgba(255, 255, 255, 0.08);
+        --accent: #00e5a0;
+        --accent2: #0095ff;
+        --accent3: #ff6b35;
+        --text: #e8edf5;
+        --muted: #5a6880;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans", "Liberation Sans",
+          sans-serif;
+      }
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background-image: linear-gradient(rgba(0, 229, 160, 0.03) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(0, 229, 160, 0.03) 1px, transparent 1px);
+        background-size: 60px 60px;
+        pointer-events: none;
+        z-index: 0;
+      }
+      .topbar {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--border);
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        background: rgba(10, 14, 20, 0.9);
+        backdrop-filter: blur(20px);
+      }
+      .brand {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+      }
+      .brand h1 {
+        font-size: 16px;
+        margin: 0;
+        letter-spacing: 0.2px;
+      }
+      .brand .hint {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .filters {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .filters .field {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.04);
+        border-radius: 12px;
+      }
+      label {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      input[type="date"],
+      input[type="time"] {
+        background: transparent;
+        color: var(--text);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 10px;
+        padding: 6px 8px;
+        outline: none;
+      }
+      input[type="date"]::-webkit-calendar-picker-indicator,
+      input[type="time"]::-webkit-calendar-picker-indicator {
+        filter: invert(1);
+        opacity: 0.85;
+      }
+      .content {
+        display: flex;
+        height: calc(100vh - 58px);
+        position: relative;
+        z-index: 1;
+      }
+      .left {
+        width: 60%;
+        border-right: 1px solid var(--border);
+        position: relative;
+      }
+      .right {
+        width: 40%;
+        padding: 16px;
+        box-sizing: border-box;
+        overflow: auto;
+      }
+      #map {
+        position: absolute;
+        inset: 0;
+      }
+
+      .map-popup-info {
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+        z-index: 10;
+        background: rgba(17, 23, 32, 0.92);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: 12px;
+        color: var(--muted);
+        pointer-events: none;
+      }
+
+      .map-legend {
+        position: absolute;
+        left: 1rem;
+        bottom: 1rem;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+        background: rgba(17, 23, 32, 0.82);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 12px;
+        padding: 10px 12px;
+        backdrop-filter: blur(10px);
+      }
+
+      .map-legend-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+
+      .legend-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+      }
+
+      .leaflet-container {
+        background: #0d1520 !important;
+      }
+
+      .card {
+        border: 1px solid var(--border);
+        background: var(--surface);
+        border-radius: 16px;
+        padding: 14px;
+        margin-bottom: 12px;
+      }
+      .card h2 {
+        margin: 0 0 10px 0;
+        font-size: 14px;
+        letter-spacing: 0.2px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .metric {
+        border: 1px solid rgba(255, 255, 255, 0.10);
+        background: rgba(0, 0, 0, 0.16);
+        border-radius: 14px;
+        padding: 12px;
+      }
+      .metric .k {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .metric .v {
+        font-size: 22px;
+        margin-top: 6px;
+      }
+      .status {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid rgba(0, 229, 160, 0.2);
+        background: rgba(0, 229, 160, 0.08);
+        border-radius: 999px;
+        padding: 8px 10px;
+        font-size: 12px;
+        color: var(--accent);
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: var(--accent);
+        box-shadow: 0 0 0 6px rgba(0, 229, 160, 0.10);
+      }
+      @media (max-width: 980px) {
+        .content {
+          flex-direction: column;
+        }
+        .left,
+        .right {
+          width: 100%;
+        }
+        .left {
+          height: 60vh;
+        }
+        .right {
+          height: 40vh;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="topbar">
+      <div class="brand">
+        <h1>TurismKG</h1>
+        <div class="hint">тепловая карта туристов (демо)</div>
+      </div>
+
+      <div class="filters">
+        <div class="field">
+          <label for="date">Дата</label>
+          <input id="date" type="date" value="{{ default_date }}" />
+        </div>
+        <div class="field">
+          <label for="timeFrom">От</label>
+          <input id="timeFrom" type="time" step="1800" value="{{ default_time_from }}" />
+        </div>
+        <div class="field">
+          <label for="timeTo">До</label>
+          <input id="timeTo" type="time" step="1800" value="{{ default_time_to }}" />
+        </div>
+        <div class="pill" id="liveStatus"><span class="dot"></span><span>фильтрация…</span></div>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="left">
+        <div id="map"></div>
+        <div class="map-popup-info">🖱 Нажмите на маркер для деталей</div>
+        <div class="map-legend">
+          <div class="map-legend-item">
+            <div class="legend-dot" style="background: rgba(0, 229, 160, 0.8)"></div>
+            Низкая активность
+          </div>
+          <div class="map-legend-item">
+            <div class="legend-dot" style="background: rgba(255, 200, 0, 0.8)"></div>
+            Средняя
+          </div>
+          <div class="map-legend-item">
+            <div class="legend-dot" style="background: rgba(255, 80, 0, 0.9)"></div>
+            Высокая
+          </div>
+          <div class="map-legend-item">
+            <div class="legend-dot" style="background: rgba(255, 0, 0, 1)"></div>
+            Горячая зона
+          </div>
+        </div>
+      </div>
+      <div class="right">
+        <div class="card">
+          <h2>Статистика</h2>
+          <div class="grid">
+            <div class="metric">
+              <div class="k">Точек</div>
+              <div class="v" id="mPoints">—</div>
+            </div>
+            <div class="metric">
+              <div class="k">Всего туристов (сумма count)</div>
+              <div class="v" id="mTotal">—</div>
+            </div>
+            <div class="metric">
+              <div class="k">Макс. count в одной точке</div>
+              <div class="v" id="mMax">—</div>
+            </div>
+            <div class="metric">
+              <div class="k">Интервал</div>
+              <div class="v" id="mRange">—</div>
+            </div>
+          </div>
+          <div class="status" style="margin-top: 10px" id="mNote">—</div>
+        </div>
+        <div class="card">
+          <h2>Подсказка</h2>
+          <div class="status">
+            Чем больше туристов в точке, тем “теплее” (зелёнее/жёлтее). Это демо-данные вокруг Иссык‑Куля и пары популярных
+            мест.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+    <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+
+    <script>
+      const map = L.map("map", { zoomControl: true, preferCanvas: true }).setView([41.5, 75.0], 7);
+
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+        maxZoom: 18,
+        attribution: "© OpenStreetMap © CartoDB",
+      }).addTo(map);
+
+      const heat = L.heatLayer([], {
+        radius: 26,
+        blur: 20,
+        maxZoom: 10,
+        // В leaflet.heat интенсивности суммируются при наложении точек,
+        // поэтому держим "max" выше 1, чтобы карта не становилась полностью красной.
+        max: 4.0,
+        gradient: {
+          0.0: "#00e5a0",
+          0.3: "#00c8ff",
+          0.5: "#ffcc00",
+          0.75: "#ff6600",
+          1.0: "#ff0000",
+        },
+      }).addTo(map);
+
+      const topMarkers = [
+        { lat: 42.49, lng: 78.38, name: "Каракол" },
+        { lat: 42.65, lng: 77.08, name: "Иссык‑Куль" },
+        { lat: 42.875, lng: 74.61, name: "Бишкек" },
+        { lat: 42.62, lng: 74.48, name: "Ала‑Арча" },
+        { lat: 40.53, lng: 72.80, name: "Ош" },
+        { lat: 41.82, lng: 75.15, name: "Сон‑Куль" },
+      ];
+
+      const markerLayer = L.layerGroup().addTo(map);
+
+      const $date = document.getElementById("date");
+      const $from = document.getElementById("timeFrom");
+      const $to = document.getElementById("timeTo");
+
+      const $mPoints = document.getElementById("mPoints");
+      const $mTotal = document.getElementById("mTotal");
+      const $mMax = document.getElementById("mMax");
+      const $mRange = document.getElementById("mRange");
+      const $mNote = document.getElementById("mNote");
+      const $live = document.getElementById("liveStatus");
+
+      let debounceTimer = null;
+
+      function setLive(text) {
+        $live.querySelector("span:last-child").textContent = text;
+      }
+
+      function buildUrl() {
+        const params = new URLSearchParams({
+          date: $date.value,
+          from: $from.value,
+          to: $to.value,
+        });
+        return `/api/points/?${params.toString()}`;
+      }
+
+      function fmt(n) {
+        return Number(n || 0).toLocaleString("ru-RU");
+      }
+
+      function setMarkers(summaryByName) {
+        markerLayer.clearLayers();
+        topMarkers.forEach((m) => {
+          const tourists = summaryByName.get(m.name) ?? 0;
+          const icon = L.divIcon({
+            html: `<div style="
+              background: rgba(17,23,32,0.92);
+              border: 1.5px solid rgba(0,229,160,0.6);
+              border-radius: 8px;
+              padding: 4px 8px;
+              font-size: 11px;
+              font-weight: 500;
+              color: #e8edf5;
+              white-space: nowrap;
+              box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            ">${m.name}</div>`,
+            className: "",
+            iconAnchor: [0, 0],
+          });
+
+          L.marker([m.lat, m.lng], { icon })
+            .addTo(markerLayer)
+            .bindPopup(
+              `<div style="min-width:160px;">
+                <div style="font-weight:700; font-size:14px; margin-bottom:8px; color:#111;">📍 ${m.name}</div>
+                <div style="font-size:12px; color:#444; margin-bottom:4px;">
+                  👥 Туристов (сумма count рядом): <strong>${fmt(tourists)}</strong>
+                </div>
+              </div>`,
+              { maxWidth: 240 }
+            );
+        });
+      }
+
+      async function refresh() {
+        setLive("загружаю…");
+        const res = await fetch(buildUrl(), { headers: { Accept: "application/json" } });
+        if (!res.ok) {
+          setLive("ошибка");
+          throw new Error(`API error: ${res.status}`);
+        }
+        const data = await res.json();
+
+        const maxC = Math.max(1, data.stats.max_point_count || 1);
+        // Снижаем вес точки: иначе из-за суммирования накрывает всю область красным.
+        const pts = data.points.map((p) => [p.lat, p.lng, Math.min(1.0, (p.count / maxC) * 0.35)]);
+        heat.setLatLngs(pts);
+
+        $mPoints.textContent = data.stats.points;
+        $mTotal.textContent = data.stats.total_count;
+        $mMax.textContent = data.stats.max_point_count;
+        $mRange.textContent = `${data.filters.date} ${data.filters.from}–${data.filters.to}`;
+
+        // Very simple proximity-based aggregation for popups (demo)
+        const sums = new Map();
+        function addSum(name, v) {
+          sums.set(name, (sums.get(name) || 0) + v);
+        }
+        data.points.forEach((p) => {
+          topMarkers.forEach((m) => {
+            const dLat = p.lat - m.lat;
+            const dLng = p.lng - m.lng;
+            if (dLat * dLat + dLng * dLng < 0.18 * 0.18) {
+              addSum(m.name, p.count);
+            }
+          });
+        });
+        setMarkers(sums);
+
+        setLive("готово");
+        $mNote.textContent = `Отображаю точки: ${data.stats.points}. Если пусто — попробуй другой день или интервал.`;
+      }
+
+      function scheduleRefresh() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => refresh().catch(console.error), 250);
+      }
+
+      [$date, $from, $to].forEach((el) => el.addEventListener("change", scheduleRefresh));
+
+      refresh().catch(console.error);
+    </script>
+  </body>
+</html>
+

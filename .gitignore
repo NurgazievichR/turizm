@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Django
+*.log
+local_settings.py
+staticfiles/
+media/
+
+# Migrations / DB
+# ВАЖНО: db.sqlite3 НЕ игнорим по просьбе
+*.sqlite3-journal
+
+# Environment files (секреты)
+.env
+.env.*
+
+# Packaging
+build/
+dist/
+*.egg-info/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Cursor / tooling
+.cursor/
+
